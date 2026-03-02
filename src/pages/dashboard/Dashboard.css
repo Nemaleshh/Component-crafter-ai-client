@@ -1,0 +1,344 @@
+.dashboard-page {
+  min-height: 100vh;
+  background-color: #000000;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-main-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* Massive Gradient Hero */
+.lovable-hero-gradient {
+  min-height: 50vh;
+  background: radial-gradient(circle at 20% 0%, #3B82F6 0%, transparent 50%),
+              radial-gradient(circle at 80% 20%, #8B5CF6 0%, transparent 50%),
+              radial-gradient(circle at 50% 100%, #EC4899 0%, transparent 60%);
+  background-color: #0B1120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem 2rem;
+  position: relative;
+  border-bottom-left-radius: 40px;
+  border-bottom-right-radius: 40px;
+}
+
+.hero-content {
+  width: 100%;
+  max-width: 800px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 10;
+}
+
+.badge-new {
+  background: var(--accent-blue);
+  color: white;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge-text {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.85rem;
+  margin-left: 8px;
+}
+
+.hero-title {
+  font-size: 3rem;
+  font-weight: 700;
+  color: white;
+  margin: 1.5rem 0 2.5rem 0;
+  letter-spacing: -0.5px;
+}
+
+/* Massive Prompt Box */
+.massive-prompt-box {
+  width: 100%;
+  max-width: 700px;
+  background: rgba(30, 41, 59, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 24px;
+  padding: 8px 8px 8px 16px;
+  display: flex;
+  align-items: center;
+  transition: all 0.3s ease;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3) !important;
+  gap: 12px;
+}
+
+.massive-prompt-box:focus-within {
+  border-color: rgba(255, 255, 255, 0.3) !important;
+  background: rgba(30, 41, 59, 0.95) !important;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3) !important;
+}
+
+.prompt-type-selector {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 12px;
+  outline: none;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+}
+
+.prompt-type-selector option {
+  background: #1E293B;
+  color: white;
+}
+
+.massive-prompt-box input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: white;
+  font-size: 1.1rem;
+  font-family: inherit;
+  outline: none;
+  padding: 16px 0;
+}
+
+.massive-prompt-box input::placeholder {
+  color: #94A3B8;
+  font-weight: 300;
+}
+
+.prompt-actions {
+  display: flex;
+  align-items: center;
+}
+
+.btn-build {
+  background: var(--text-primary);
+  color: #000;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 16px;
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.1s;
+}
+
+.btn-build:active {
+  transform: scale(0.95);
+}
+
+/* Bottom Section */
+.dashboard-bottom-section {
+  padding: 2rem;
+  display: flex;
+  justify-content: center;
+  margin-top: -60px; /* Overlap the gradient */
+  z-index: 20;
+}
+
+.projects-container {
+  width: 100%;
+  max-width: 1000px;
+  background: #111827 !important;
+  border-radius: 24px;
+  padding: 2rem;
+  min-height: 400px;
+}
+
+.projects-tabs {
+  display: flex;
+  gap: 2rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 2rem;
+}
+
+.projects-tabs button {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  padding: 0 0 1rem 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.projects-tabs button.active {
+  color: white;
+  border-bottom-color: white;
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.5rem;
+}
+
+.project-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 16px;
+  padding: 1rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.project-card:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+  transform: translateY(-2px);
+}
+
+.project-preview-stub {
+  height: 140px;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.project-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.project-header h3 {
+  font-size: 1rem;
+  font-weight: 500;
+  color: white;
+  margin-bottom: 4px;
+}
+
+.star-btn {
+  color: var(--text-secondary);
+}
+
+.star-btn:hover {
+  color: #FBBF24;
+}
+
+.proj-date {
+  font-size: 0.8rem;
+  color: var(--text-tertiary);
+  display: block;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem;
+  color: var(--text-secondary);
+}
+
+.search-bar-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+  width: 100%;
+  max-width: 300px;
+}
+
+.search-bar-container input {
+  background: transparent;
+  border: none;
+  color: white;
+  outline: none;
+  width: 100%;
+}
+
+.search-bar-container input::placeholder {
+  color: #64748B;
+}
+
+/* Dashboard Type Toggle (inside hero prompt) */
+.dashboard-type-toggle {
+  display: flex;
+  gap: 6px;
+  padding: 8px 4px 4px 4px;
+}
+
+.dash-type-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.15);
+  background: transparent;
+  color: rgba(255,255,255,0.6);
+  font-size: 0.8rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.dash-type-btn:hover {
+  border-color: rgba(255,255,255,0.4);
+  color: white;
+}
+
+.dash-type-btn.active {
+  background: rgba(59, 130, 246, 0.9);
+  border-color: transparent;
+  color: white;
+  font-weight: 500;
+}
+
+/* Starred card highlight */
+.project-card.card-starred {
+  border-color: rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.04);
+}
+
+.project-card.card-starred:hover {
+  border-color: rgba(251, 191, 36, 0.5);
+}
+
+/* Star button */
+.star-btn.starred {
+  color: #FBBF24;
+}
+
+/* Preview type badge */
+.preview-type-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(0,0,0,0.4);
+  color: rgba(255,255,255,0.7);
+  font-size: 0.7rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+.project-preview-stub {
+  position: relative;
+  height: 140px;
+  background: linear-gradient(135deg, rgba(59,130,246,0.1), rgba(139,92,246,0.1));
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
