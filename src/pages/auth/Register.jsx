@@ -1,6 +1,7 @@
 import React, { useState, useContext } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import { Link } from 'react-router-dom';
+import { getErrorMessage } from '../../utils/errors';
 import './Auth.css';
 
 export default function Register() {
@@ -12,10 +13,12 @@ export default function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
     try {
       await register(name, email, password);
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed');
+      console.error('Registration failed', err);
+      setError(getErrorMessage(err, 'Registration failed'));
     }
   };
 
@@ -23,7 +26,7 @@ export default function Register() {
     <div className="auth-container">
       <div className="auth-box">
         <h2>Create an Account</h2>
-        {error && <p className="error-msg">{error}</p>}
+        {error && <p className="error-msg" role="alert">{error}</p>}
         <form onSubmit={handleSubmit}>
           <div className="input-group">
             <label>Name</label>
