@@ -1,12 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
 import { useLocation } from 'react-router-dom';
 import { LiveProvider, LiveError, LivePreview } from 'react-live';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import MainLayout from '../../layouts/MainLayout';
-import api from '../../services/api';
-import { Sparkles, FileText, Activity, Shield, Play, Code, Layout, StopCircle, Type, Star } from 'lucide-react';
+import PromptTypeToggle from '../../components/PromptTypeToggle';
+import { generateComponent, runAiAction } from '../../services/ai';
+import { createProject, setProjectStar } from '../../services/projects';
+import { useAbortController } from '../../hooks/useAbortController';
+import { getErrorMessage, isAbortError } from '../../utils/errors';
+import { Sparkles, FileText, Activity, Play, Code, Layout, StopCircle, Type, Star } from 'lucide-react';
 import './Builder.css';
 
 export default function Builder() {
@@ -32,7 +36,7 @@ render(<PremiumCard />);`);
   const [isStarred, setIsStarred] = useState(false);
   const [savedProjectId, setSavedProjectId] = useState(null);
 
-  const abortControllerRef = useRef(null);
+  const { restart, abort } = useAbortController();
 
   // Auto-generate if navigated from Dashboard
   useEffect(() => {
@@ -44,39 +48,22 @@ render(<PremiumCard />);`);
     } else if (location.state?.initialPrompt) {
       handleGenerate();
     }
-
-    return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-    };
   }, []);
 
   const handleGenerate = async () => {
     if (!prompt) return;
 
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-    abortControllerRef.current = new AbortController();
+    const signal = restart();
 
     setLoading(true);
     setIsStarred(false);
     setSavedProjectId(null);
 
     try {
-      const systemContext = promptType === 'hook'
-        ? "You are a senior React developer. Output ONLY raw React Hook code (e.g., function useSomething() {...} export default useSomething;). Do not include markdown formatting."
-        : "You are a senior React developer. Output ONLY raw JSX/React code. Use inline styles for styling. Do not include markdown formatting or explanations. End the code with render(<ComponentName />);";
+      const cleanCode = await generateComponent(prompt, promptType, signal);
 
-      const res = await api.post(`/ai/generate`,
-        { prompt, code: systemContext },
-        { signal: abortControllerRef.current.signal }
-      );
-
-      if (res.data.result) {
-        let cleanCode = res.data.result.replace(/```jsx/g, '').replace(/```javascript/g, '').replace(/```/g, '');
-        setCode(cleanCode.trim());
+      if (cleanCode) {
+        setCode(cleanCode);
         setActiveTab('preview');
         setActiveFile('Component.jsx');
         setCssCode('/* Auto-generated CSS will appear here */');
@@ -84,25 +71,24 @@ render(<PremiumCard />);`);
 
         // Auto-save to DB
         try {
-          const saveRes = await api.post('/projects', {
+          setSavedProjectId(await createProject({
             name: prompt.length > 25 ? prompt.substring(0, 25) + '...' : prompt,
             framework: promptType === 'hook' ? 'Hook' : 'React',
             prompt,
-            code: cleanCode.trim(),
+            code: cleanCode,
             isPublic: false,
             isStarred: false,
-          });
-          setSavedProjectId(saveRes.data._id || saveRes.data.project?._id);
+          }));
         } catch (saveErr) {
           console.error("Failed to save project:", saveErr);
         }
       }
     } catch (err) {
-      if (err.name === 'CanceledError') {
+      if (isAbortError(err)) {
         console.log('Request aborted');
       } else {
         console.error(err);
-        alert(err.response?.data?.message || err.message || "An error occurred during generation");
+        alert(getErrorMessage(err, "An error occurred during generation"));
       }
     } finally {
       setLoading(false);
@@ -110,9 +96,7 @@ render(<PremiumCard />);`);
   };
 
   const stopGeneration = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
+    abort();
     setLoading(false);
   };
 
@@ -121,7 +105,7 @@ render(<PremiumCard />);`);
     setIsStarred(newStarred);
     if (savedProjectId) {
       try {
-        await api.patch(`/projects/${savedProjectId}/star`, { isStarred: newStarred });
+        await setProjectStar(savedProjectId, newStarred);
       } catch (err) {
         console.error("Failed to star project:", err);
         setIsStarred(!newStarred); // revert
@@ -156,58 +140,27 @@ render(<PremiumCard />);`);
       return;
     }
 
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-    abortControllerRef.current = new AbortController();
+    const signal = restart();
 
     setLoading(true);
     try {
-      if (action === 'improve') {
-        const res = await api.post('/ai/improve', { code }, { signal: abortControllerRef.current.signal });
-        let cleanCode = res.data.result.replace(/```jsx/g, '').replace(/```javascript/g, '').replace(/```/g, '');
-        setCode(cleanCode.trim());
-      } else if (action === 'responsive') {
-        const res = await api.post('/ai/responsive', { code }, { signal: abortControllerRef.current.signal });
-        let cleanCode = res.data.result.replace(/```jsx/g, '').replace(/```javascript/g, '').replace(/```/g, '');
-        setCode(cleanCode.trim());
-      } else if (action === 'fix') {
-        const res = await api.post('/ai/improve', { code, prompt: "Fix any existing syntax errors, bugs, or warnings in this code." }, { signal: abortControllerRef.current.signal });
-        let cleanCode = res.data.result.replace(/```jsx/g, '').replace(/```javascript/g, '').replace(/```/g, '');
-        setCode(cleanCode.trim());
-      } else if (action === 'accessibility') {
-        const res = await api.post('/ai/accessibility', { code }, { signal: abortControllerRef.current.signal });
-        setAnalysisResult({ type: 'accessibility', data: res.data.result });
-        setActiveTab('analysis');
-      } else if (action === 'seo') {
-        const res = await api.post('/ai/seo', { code }, { signal: abortControllerRef.current.signal });
-        setAnalysisResult({ type: 'seo', data: res.data.result });
-        setActiveTab('analysis');
-      } else if (action === 'performance') {
-        const res = await api.post('/ai/performance', { code }, { signal: abortControllerRef.current.signal });
-        setAnalysisResult({ type: 'performance', data: res.data.result });
-        setActiveTab('analysis');
-      } else if (action === 'explain') {
-        const res = await api.post('/ai/explain', { code }, { signal: abortControllerRef.current.signal });
-        setAnalysisResult({ type: 'explain', data: res.data.result });
-        setActiveTab('analysis');
-      } else if (action === 'hooks') {
-        const res = await api.post('/ai/hooks', { code }, { signal: abortControllerRef.current.signal });
-        setAnalysisResult({ type: 'hooks', data: res.data.result });
-        setActiveTab('analysis');
-      } else if (action === 'css') {
-        const res = await api.post('/ai/css', { code }, { signal: abortControllerRef.current.signal });
-        let cleanCss = res.data.result.replace(/```css/g, '').replace(/```/g, '');
-        setCssCode(cleanCss.trim());
+      const outcome = await runAiAction(action, code, signal);
+      if (!outcome) return;
+
+      if (outcome.result === 'code') {
+        setCode(outcome.value);
+      } else if (outcome.result === 'css') {
+        setCssCode(outcome.value);
         setActiveFile('styles.css');
-      } else if (action === 'readme') {
-        const res = await api.post('/ai/readme', { code }, { signal: abortControllerRef.current.signal });
-        let cleanReadme = res.data.result.replace(/```markdown/g, '').replace(/```md/g, '').replace(/```/g, '');
-        setReadmeCode(cleanReadme.trim());
+      } else if (outcome.result === 'readme') {
+        setReadmeCode(outcome.value);
         setActiveFile('README.md');
+      } else {
+        setAnalysisResult({ type: action, data: outcome.value });
+        setActiveTab('analysis');
       }
     } catch (err) {
-      if (err.name === 'CanceledError') {
+      if (isAbortError(err)) {
         console.log('Action aborted');
       } else {
         console.error(err);
@@ -225,20 +178,12 @@ render(<PremiumCard />);`);
         {/* CENTER WORKSPACE */}
         <main className="center-workspace">
           <div className="prompt-container glass shadow-soft">
-            <div className="prompt-type-bar">
-              <button
-                className={`type-btn ${promptType === 'component' ? 'active' : ''}`}
-                onClick={() => setPromptType('component')}
-              >
-                <Code size={13} /> Component
-              </button>
-              <button
-                className={`type-btn ${promptType === 'hook' ? 'active' : ''}`}
-                onClick={() => setPromptType('hook')}
-              >
-                <Type size={13} /> Custom Hook
-              </button>
-            </div>
+            <PromptTypeToggle
+              value={promptType}
+              onChange={setPromptType}
+              className="prompt-type-bar"
+              buttonClassName="type-btn"
+            />
             <textarea
               placeholder={promptType === 'hook'
                 ? 'Describe your custom hook (e.g. useLocalStorage, useDebounce)...'
