@@ -2,8 +2,9 @@ import React, { useEffect, useState, useContext } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import MainLayout from '../../layouts/MainLayout';
-import api from '../../services/api';
-import { Sparkles, Layers, Star, Search, Code, Type } from 'lucide-react';
+import PromptTypeToggle from '../../components/PromptTypeToggle';
+import { getProjects, setProjectStar } from '../../services/projects';
+import { Sparkles, Layers, Star, Search } from 'lucide-react';
 import './Dashboard.css';
 
 export default function Dashboard() {
@@ -15,15 +16,14 @@ export default function Dashboard() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const fetchProjects = async () => {
+    const loadProjects = async () => {
       try {
-        const res = await api.get('/projects');
-        setProjects(res.data);
+        setProjects(await getProjects());
       } catch (err) {
         console.error("Failed to load projects", err);
       }
     };
-    fetchProjects();
+    loadProjects();
   }, []);
 
   const handleBuild = (e) => {
@@ -39,7 +39,7 @@ export default function Dashboard() {
     // Optimistic UI update
     setProjects(prev => prev.map(p => p._id === proj._id ? { ...p, isStarred: newStarred } : p));
     try {
-      await api.patch(`/projects/${proj._id}/star`, { isStarred: newStarred });
+      await setProjectStar(proj._id, newStarred);
     } catch (err) {
       console.error("Failed to star project:", err);
       // Revert on error
@@ -63,22 +63,12 @@ export default function Dashboard() {
             <h1 className="hero-title">Let's build something, {user?.name?.split(' ')[0] || 'Developer'}</h1>
 
             <form className="massive-prompt-box glass shadow-soft" onSubmit={handleBuild}>
-              <div className="dashboard-type-toggle">
-                <button
-                  type="button"
-                  className={`dash-type-btn ${promptType === 'component' ? 'active' : ''}`}
-                  onClick={() => setPromptType('component')}
-                >
-                  <Code size={13} /> Component
-                </button>
-                <button
-                  type="button"
-                  className={`dash-type-btn ${promptType === 'hook' ? 'active' : ''}`}
-                  onClick={() => setPromptType('hook')}
-                >
-                  <Type size={13} /> Custom Hook
-                </button>
-              </div>
+              <PromptTypeToggle
+                value={promptType}
+                onChange={setPromptType}
+                className="dashboard-type-toggle"
+                buttonClassName="dash-type-btn"
+              />
               <input
                 type="text"
                 placeholder={`Ask Crafter to build a ${promptType === 'component' ? 'landing page, card, navbar...' : 'useFetch, useDebounce, useToggle...'}`}

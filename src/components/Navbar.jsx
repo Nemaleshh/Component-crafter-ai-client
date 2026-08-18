@@ -1,13 +1,12 @@
 import React, { useContext } from "react";
 import { NavLink, Link } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
-import { Bell, Search, Moon, Sun, Hexagon } from "lucide-react";
+import ThemeToggleButton from "./ThemeToggleButton";
+import { Search, Hexagon } from "lucide-react";
 import './navbar.css';
 
 export default function Navbar() {
     const { user, logout } = useContext(AuthContext);
-    const { theme, toggleTheme } = useTheme();
 
     return (
         <nav className="navbar glass">
@@ -33,9 +32,7 @@ export default function Navbar() {
                     <input type="text" placeholder="Search..." />
                 </div>
                 
-                <button className="icon-btn" onClick={toggleTheme} title="Toggle theme">
-                    {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-                </button>
+                <ThemeToggleButton className="icon-btn" iconSize={18} />
 
                 {user ? (
                     <div className="user-profile" onClick={logout} title="Click to logout">
