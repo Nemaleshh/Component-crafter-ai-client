@@ -39,7 +39,7 @@ export default function Navbar() {
 
                 {user ? (
                     <div className="user-profile" onClick={logout} title="Click to logout">
-                        <img src={`https://ui-avatars.com/api/?name=${user.name}&background=3B82F6&color=fff&rounded=true`} alt="Avatar" />
+                        <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || '')}&background=3B82F6&color=fff&rounded=true`} alt="Avatar" />
                     </div>
                 ) : (
                     <Link to="/login" className="btn-primary" style={{marginLeft: '8px'}}>Login</Link>

@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { clearStoredUser, getStoredUser, setStoredUser } from '../services/authStorage';
 
 export const AuthContext = createContext();
 
@@ -11,9 +12,9 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     // Check if user is logged in on mount
-    const storedUser = localStorage.getItem('user');
+    const storedUser = getStoredUser();
     if (storedUser) {
-      setUser(JSON.parse(storedUser));
+      setUser(storedUser);
     }
     setLoading(false);
   }, []);
@@ -21,7 +22,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const response = await api.post('/auth/login', { email, password });
     if (response.data) {
-      localStorage.setItem('user', JSON.stringify(response.data));
+      setStoredUser(response.data);
       setUser(response.data);
       navigate('/dashboard');
     }
@@ -31,7 +32,7 @@ export const AuthProvider = ({ children }) => {
   const register = async (name, email, password) => {
     const response = await api.post('/auth/register', { name, email, password });
     if (response.data) {
-      localStorage.setItem('user', JSON.stringify(response.data));
+      setStoredUser(response.data);
       setUser(response.data);
       navigate('/dashboard');
     }
@@ -39,7 +40,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('user');
+    clearStoredUser();
     setUser(null);
     navigate('/login');
   };
