@@ -6,7 +6,8 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import MainLayout from '../../layouts/MainLayout';
 import api from '../../services/api';
-import { Sparkles, FileText, Activity, Shield, Play, Code, Layout, StopCircle, Type, Star } from 'lucide-react';
+import { getErrorMessage, isAbortError, requireResult } from '../../utils/errors';
+import { Sparkles, FileText, Activity, Shield, Play, Code, Layout, StopCircle, Type, Star, AlertTriangle, X } from 'lucide-react';
 import './Builder.css';
 
 export default function Builder() {
@@ -31,6 +32,8 @@ render(<PremiumCard />);`);
   const [analysisResult, setAnalysisResult] = useState(null);
   const [isStarred, setIsStarred] = useState(false);
   const [savedProjectId, setSavedProjectId] = useState(null);
+  const [error, setError] = useState('');
+  const [warning, setWarning] = useState('');
 
   const abortControllerRef = useRef(null);
 
@@ -63,6 +66,8 @@ render(<PremiumCard />);`);
     setLoading(true);
     setIsStarred(false);
     setSavedProjectId(null);
+    setError('');
+    setWarning('');
 
     try {
       const systemContext = promptType === 'hook'
@@ -74,35 +79,42 @@ render(<PremiumCard />);`);
         { signal: abortControllerRef.current.signal }
       );
 
-      if (res.data.result) {
-        let cleanCode = res.data.result.replace(/```jsx/g, '').replace(/```javascript/g, '').replace(/```/g, '');
-        setCode(cleanCode.trim());
-        setActiveTab('preview');
-        setActiveFile('Component.jsx');
-        setCssCode('/* Auto-generated CSS will appear here */');
-        setReadmeCode('# Component Name\n\nAuto-generated README will appear here.');
+      const cleanCode = requireResult(res, 'generate')
+        .replace(/```jsx/g, '').replace(/```javascript/g, '').replace(/```/g, '')
+        .trim();
+      setCode(cleanCode);
+      setActiveTab('preview');
+      setActiveFile('Component.jsx');
+      setCssCode('/* Auto-generated CSS will appear here */');
+      setReadmeCode('# Component Name\n\nAuto-generated README will appear here.');
 
-        // Auto-save to DB
-        try {
-          const saveRes = await api.post('/projects', {
-            name: prompt.length > 25 ? prompt.substring(0, 25) + '...' : prompt,
-            framework: promptType === 'hook' ? 'Hook' : 'React',
-            prompt,
-            code: cleanCode.trim(),
-            isPublic: false,
-            isStarred: false,
-          });
-          setSavedProjectId(saveRes.data._id || saveRes.data.project?._id);
-        } catch (saveErr) {
+      // Auto-save to DB
+      try {
+        const saveRes = await api.post('/projects', {
+          name: prompt.length > 25 ? prompt.substring(0, 25) + '...' : prompt,
+          framework: promptType === 'hook' ? 'Hook' : 'React',
+          prompt,
+          code: cleanCode,
+          isPublic: false,
+          isStarred: false,
+        });
+        const savedId = saveRes.data?._id || saveRes.data?.project?._id;
+        if (!savedId) {
+          throw new Error('The server did not return a project id.');
+        }
+        setSavedProjectId(savedId);
+      } catch (saveErr) {
+        if (!isAbortError(saveErr)) {
           console.error("Failed to save project:", saveErr);
+          setWarning(getErrorMessage(saveErr, 'The component was generated but could not be saved to your projects.'));
         }
       }
     } catch (err) {
-      if (err.name === 'CanceledError') {
-        console.log('Request aborted');
+      if (isAbortError(err)) {
+        console.info('Generation aborted');
       } else {
-        console.error(err);
-        alert(err.response?.data?.message || err.message || "An error occurred during generation");
+        console.error('Generation failed', err);
+        setError(getErrorMessage(err, 'An error occurred during generation.'));
       }
     } finally {
       setLoading(false);
@@ -118,18 +130,23 @@ render(<PremiumCard />);`);
 
   const handleStarToggle = async () => {
     const newStarred = !isStarred;
+    if (!savedProjectId) {
+      setWarning('This component is not saved yet, so it cannot be starred.');
+      return;
+    }
     setIsStarred(newStarred);
-    if (savedProjectId) {
-      try {
-        await api.patch(`/projects/${savedProjectId}/star`, { isStarred: newStarred });
-      } catch (err) {
-        console.error("Failed to star project:", err);
-        setIsStarred(!newStarred); // revert
-      }
+    setError('');
+    try {
+      await api.patch(`/projects/${savedProjectId}/star`, { isStarred: newStarred });
+    } catch (err) {
+      console.error("Failed to star project:", err);
+      setIsStarred(!newStarred); // revert
+      setError(getErrorMessage(err, `Could not ${newStarred ? 'star' : 'unstar'} this project.`));
     }
   };
 
   const handleAiAction = async (action) => {
+    setError('');
     if (action === 'export') {
       let exportContent = code;
       let exportName = 'Component.jsx';
@@ -147,12 +164,20 @@ render(<PremiumCard />);`);
         }
       }
 
-      const blob = new Blob([exportContent], { type: 'text/plain' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = exportName;
-      a.click();
+      let url;
+      try {
+        const blob = new Blob([exportContent], { type: 'text/plain' });
+        url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = exportName;
+        a.click();
+      } catch (err) {
+        console.error('Failed to export file', err);
+        setError(getErrorMessage(err, `Could not export ${exportName}.`));
+      } finally {
+        if (url) URL.revokeObjectURL(url);
+      }
       return;
     }
 
@@ -163,54 +188,40 @@ render(<PremiumCard />);`);
 
     setLoading(true);
     try {
-      if (action === 'improve') {
-        const res = await api.post('/ai/improve', { code }, { signal: abortControllerRef.current.signal });
-        let cleanCode = res.data.result.replace(/```jsx/g, '').replace(/```javascript/g, '').replace(/```/g, '');
+      const request = (endpoint, body = { code }) =>
+        api.post(endpoint, body, { signal: abortControllerRef.current.signal });
+
+      if (action === 'improve' || action === 'responsive' || action === 'fix') {
+        const res = action === 'fix'
+          ? await request('/ai/improve', { code, prompt: "Fix any existing syntax errors, bugs, or warnings in this code." })
+          : await request(`/ai/${action}`);
+        const cleanCode = requireResult(res, action)
+          .replace(/```jsx/g, '').replace(/```javascript/g, '').replace(/```/g, '');
         setCode(cleanCode.trim());
-      } else if (action === 'responsive') {
-        const res = await api.post('/ai/responsive', { code }, { signal: abortControllerRef.current.signal });
-        let cleanCode = res.data.result.replace(/```jsx/g, '').replace(/```javascript/g, '').replace(/```/g, '');
-        setCode(cleanCode.trim());
-      } else if (action === 'fix') {
-        const res = await api.post('/ai/improve', { code, prompt: "Fix any existing syntax errors, bugs, or warnings in this code." }, { signal: abortControllerRef.current.signal });
-        let cleanCode = res.data.result.replace(/```jsx/g, '').replace(/```javascript/g, '').replace(/```/g, '');
-        setCode(cleanCode.trim());
-      } else if (action === 'accessibility') {
-        const res = await api.post('/ai/accessibility', { code }, { signal: abortControllerRef.current.signal });
-        setAnalysisResult({ type: 'accessibility', data: res.data.result });
-        setActiveTab('analysis');
-      } else if (action === 'seo') {
-        const res = await api.post('/ai/seo', { code }, { signal: abortControllerRef.current.signal });
-        setAnalysisResult({ type: 'seo', data: res.data.result });
-        setActiveTab('analysis');
-      } else if (action === 'performance') {
-        const res = await api.post('/ai/performance', { code }, { signal: abortControllerRef.current.signal });
-        setAnalysisResult({ type: 'performance', data: res.data.result });
-        setActiveTab('analysis');
-      } else if (action === 'explain') {
-        const res = await api.post('/ai/explain', { code }, { signal: abortControllerRef.current.signal });
-        setAnalysisResult({ type: 'explain', data: res.data.result });
-        setActiveTab('analysis');
-      } else if (action === 'hooks') {
-        const res = await api.post('/ai/hooks', { code }, { signal: abortControllerRef.current.signal });
-        setAnalysisResult({ type: 'hooks', data: res.data.result });
+      } else if (['accessibility', 'seo', 'performance', 'explain', 'hooks'].includes(action)) {
+        const res = await request(`/ai/${action}`);
+        setAnalysisResult({ type: action, data: requireResult(res, action) });
         setActiveTab('analysis');
       } else if (action === 'css') {
-        const res = await api.post('/ai/css', { code }, { signal: abortControllerRef.current.signal });
-        let cleanCss = res.data.result.replace(/```css/g, '').replace(/```/g, '');
+        const res = await request('/ai/css');
+        const cleanCss = requireResult(res, action).replace(/```css/g, '').replace(/```/g, '');
         setCssCode(cleanCss.trim());
         setActiveFile('styles.css');
       } else if (action === 'readme') {
-        const res = await api.post('/ai/readme', { code }, { signal: abortControllerRef.current.signal });
-        let cleanReadme = res.data.result.replace(/```markdown/g, '').replace(/```md/g, '').replace(/```/g, '');
+        const res = await request('/ai/readme');
+        const cleanReadme = requireResult(res, action)
+          .replace(/```markdown/g, '').replace(/```md/g, '').replace(/```/g, '');
         setReadmeCode(cleanReadme.trim());
         setActiveFile('README.md');
+      } else {
+        throw new Error(`Unknown AI action "${action}".`);
       }
     } catch (err) {
-      if (err.name === 'CanceledError') {
-        console.log('Action aborted');
+      if (isAbortError(err)) {
+        console.info(`Action "${action}" aborted`);
       } else {
-        console.error(err);
+        console.error(`Action "${action}" failed`, err);
+        setError(getErrorMessage(err, `The "${action}" action failed. Please try again.`));
       }
     } finally {
       setLoading(false);
@@ -224,6 +235,18 @@ render(<PremiumCard />);`);
       <div className="builder-workspace">
         {/* CENTER WORKSPACE */}
         <main className="center-workspace">
+          {error && (
+            <div className="inline-error" role="alert">
+              <AlertTriangle size={15} /> <span>{error}</span>
+              <button className="inline-alert-close" onClick={() => setError('')} aria-label="Dismiss error"><X size={14} /></button>
+            </div>
+          )}
+          {warning && (
+            <div className="inline-warning" role="status">
+              <AlertTriangle size={15} /> <span>{warning}</span>
+              <button className="inline-alert-close" onClick={() => setWarning('')} aria-label="Dismiss warning"><X size={14} /></button>
+            </div>
+          )}
           <div className="prompt-container glass shadow-soft">
             <div className="prompt-type-bar">
               <button

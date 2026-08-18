@@ -1,6 +1,7 @@
 import React, { useState, useContext } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import { Link } from 'react-router-dom';
+import { getErrorMessage } from '../../utils/errors';
 import './Auth.css';
 
 export default function Login() {
@@ -11,10 +12,12 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
     try {
       await login(email, password);
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed');
+      console.error('Login failed', err);
+      setError(getErrorMessage(err, 'Login failed'));
     }
   };
 
@@ -22,7 +25,7 @@ export default function Login() {
     <div className="auth-container">
       <div className="auth-box">
         <h2>Login to Crafter</h2>
-        {error && <p className="error-msg">{error}</p>}
+        {error && <p className="error-msg" role="alert">{error}</p>}
         <form onSubmit={handleSubmit}>
           <div className="input-group">
             <label>Email</label>

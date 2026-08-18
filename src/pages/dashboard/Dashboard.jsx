@@ -1,9 +1,10 @@
-import React, { useEffect, useState, useContext } from 'react';
+import React, { useEffect, useState, useContext, useCallback } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import MainLayout from '../../layouts/MainLayout';
 import api from '../../services/api';
-import { Sparkles, Layers, Star, Search, Code, Type } from 'lucide-react';
+import { getErrorMessage } from '../../utils/errors';
+import { Sparkles, Layers, Star, Search, Code, Type, AlertTriangle } from 'lucide-react';
 import './Dashboard.css';
 
 export default function Dashboard() {
@@ -12,19 +13,29 @@ export default function Dashboard() {
   const [prompt, setPrompt] = useState('');
   const [promptType, setPromptType] = useState('component');
   const [searchQuery, setSearchQuery] = useState('');
+  const [projectsError, setProjectsError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [loadingProjects, setLoadingProjects] = useState(true);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const fetchProjects = async () => {
-      try {
-        const res = await api.get('/projects');
-        setProjects(res.data);
-      } catch (err) {
-        console.error("Failed to load projects", err);
-      }
-    };
-    fetchProjects();
+  const fetchProjects = useCallback(async () => {
+    setLoadingProjects(true);
+    setProjectsError('');
+    try {
+      const res = await api.get('/projects');
+      setProjects(Array.isArray(res.data) ? res.data : res.data?.projects ?? []);
+    } catch (err) {
+      console.error('Failed to load projects', err);
+      setProjects([]);
+      setProjectsError(getErrorMessage(err, 'Failed to load your projects.'));
+    } finally {
+      setLoadingProjects(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchProjects();
+  }, [fetchProjects]);
 
   const handleBuild = (e) => {
     e.preventDefault();
@@ -37,6 +48,7 @@ export default function Dashboard() {
     e.stopPropagation();
     const newStarred = !proj.isStarred;
     // Optimistic UI update
+    setActionError('');
     setProjects(prev => prev.map(p => p._id === proj._id ? { ...p, isStarred: newStarred } : p));
     try {
       await api.patch(`/projects/${proj._id}/star`, { isStarred: newStarred });
@@ -44,6 +56,7 @@ export default function Dashboard() {
       console.error("Failed to star project:", err);
       // Revert on error
       setProjects(prev => prev.map(p => p._id === proj._id ? { ...p, isStarred: proj.isStarred } : p));
+      setActionError(getErrorMessage(err, `Could not ${newStarred ? 'star' : 'unstar'} "${proj.name}".`));
     }
   };
 
@@ -112,7 +125,24 @@ export default function Dashboard() {
               />
             </div>
 
-            {filteredProjects.length > 0 ? (
+            {actionError && (
+              <div className="inline-error" role="alert">
+                <AlertTriangle size={15} /> <span>{actionError}</span>
+              </div>
+            )}
+
+            {projectsError ? (
+              <div className="empty-state" role="alert">
+                <AlertTriangle size={40} color="#EF4444" />
+                <h3>Couldn't load your projects</h3>
+                <p>{projectsError}</p>
+                <button className="btn-primary" onClick={fetchProjects}>Retry</button>
+              </div>
+            ) : loadingProjects ? (
+              <div className="empty-state">
+                <p>Loading your projects...</p>
+              </div>
+            ) : filteredProjects.length > 0 ? (
               <div className="project-grid">
                 {filteredProjects.map((proj) => (
                   <div
